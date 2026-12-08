@@ -8,6 +8,10 @@ on:
 permissions:
   contents: write
 
+concurrency:
+  group: update-homepage-metrics
+  cancel-in-progress: false
+
 jobs:
   update-metrics:
     runs-on: ubuntu-latest
@@ -30,8 +34,9 @@ jobs:
       - name: Commit refreshed metrics
         run: |
           git add metrics.json
-          git diff --cached --quiet && exit 0
+          git diff --cached --quiet && echo "No metric changes to commit" && exit 0
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "Update homepage metrics"
+          git pull --rebase origin main
           git push

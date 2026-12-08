@@ -52,17 +52,26 @@ const uniqueRepositories = [...new Map(repositories.map(repo => [repo.full_name,
 const githubStars = uniqueRepositories.reduce((sum, repo) => sum + repo.stargazers_count, 0);
 const metricsPath = new URL('../metrics.json', import.meta.url);
 const metrics = JSON.parse(await readFile(metricsPath, 'utf8'));
-
-metrics.githubStars = githubStars;
-metrics.githubStarsUpdatedAt = new Date().toISOString();
-metrics.githubStarsSource = [
+const dryRun = process.argv.includes('--dry-run');
+const force = process.argv.includes('--force');
+const githubStarsSource = [
   `https://api.github.com/users/${githubOwner}/repos`,
   ...groupProjectRepos.map(repo => `https://api.github.com/repos/${repo}`)
 ];
 
-if (process.argv.includes('--dry-run')) {
+const sourceUnchanged =
+  Array.isArray(metrics.githubStarsSource) &&
+  metrics.githubStarsSource.length === githubStarsSource.length &&
+  metrics.githubStarsSource.every((url, index) => url === githubStarsSource[index]);
+
+if (dryRun) {
   console.log(`GitHub Project Stars: ${githubStars}`);
+} else if (!force && metrics.githubStars === githubStars && sourceUnchanged) {
+  console.log(`GitHub Project Stars unchanged (${githubStars})`);
 } else {
+  metrics.githubStars = githubStars;
+  metrics.githubStarsUpdatedAt = new Date().toISOString();
+  metrics.githubStarsSource = githubStarsSource;
   await writeFile(metricsPath, `${JSON.stringify(metrics, null, 2)}\n`);
   console.log(`Updated GitHub Project Stars to ${githubStars}`);
 }
